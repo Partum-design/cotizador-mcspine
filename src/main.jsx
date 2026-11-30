@@ -1438,7 +1438,7 @@ function App() {
                 <div className="q-iso">
                   <img src="/img/iso-9001.png" alt="" />
                   <span>
-                    <strong>Certificados en ISO 9001</strong>
+                    <strong>Certificados en ISO 9001:2015</strong>
                     {quote.issuer} · {quote.issuerSubtitle}
                   </span>
                 </div>
