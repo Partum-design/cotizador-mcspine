@@ -1293,12 +1293,16 @@ function App() {
             <footer className="paper-footer">
               <div>
                 <span className="paper-footer__seal" aria-hidden="true">
-                  <img
-                    src="/img/iso-9001.png"
-                    alt=""
-                  />
+                  <span className="paper-footer__seal-ring">
+                    <img
+                      src="/img/iso-9001.png"
+                      alt=""
+                    />
+                  </span>
+                  <span className="paper-footer__seal-ribbon">Certificado</span>
                 </span>
                 <span>
+                  <span className="paper-footer__badge">✓ Sistema de gestión de calidad</span>
                   <strong>Calidad certificada ISO 9001:2015</strong>
                   {[quote.issuerPhone, quote.issuerEmail].filter(Boolean).join(" · ")}
                   {quote.issuerAddress && <em>{quote.issuerAddress}</em>}

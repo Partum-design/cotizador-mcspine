@@ -1428,7 +1428,7 @@ select:focus-visible {
 
 .paper-footer {
   margin-top: 28px;
-  padding-top: 15px;
+  padding-top: 20px;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -1439,7 +1439,7 @@ select:focus-visible {
 .paper-footer > div {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 14px;
   color: #074dae;
 }
 
@@ -1457,19 +1457,75 @@ select:focus-visible {
 }
 
 .paper-footer > div .paper-footer__seal {
-  width: 44px;
-  height: 44px;
+  width: 84px;
+  height: 92px;
   position: relative;
   flex: 0 0 auto;
-  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0;
+}
+
+.paper-footer__seal-ring {
+  width: 80px;
+  height: 80px;
+  padding: 5px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 50% 50%, #ffffff 58%, transparent 59%),
+    conic-gradient(from 210deg, #1f6fe5, #6c9fe7, #c9a74a, #f2d98b, #1f6fe5);
+  box-shadow:
+    0 0 0 3px #ffffff,
+    0 0 0 4px #dae7fa,
+    0 6px 14px rgba(7, 77, 174, 0.18);
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.paper-footer__seal-ring img {
+  width: 66px;
+  height: 66px;
+  display: block;
+  object-fit: contain;
+  border-radius: 50%;
   background: #ffffff;
 }
 
-.paper-footer__seal img {
-  width: 44px;
-  height: 44px;
+.paper-footer > div span.paper-footer__seal-ribbon {
+  margin-top: -9px;
+  padding: 2px 9px;
+  position: relative;
   display: block;
-  object-fit: contain;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #074dae, #1f6fe5);
+  color: #ffffff;
+  font-size: 6px;
+  font-weight: 700;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+  box-shadow: 0 2px 5px rgba(7, 77, 174, 0.25);
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.paper-footer > div span.paper-footer__badge {
+  align-self: flex-start;
+  margin-bottom: 2px;
+  padding: 2px 7px;
+  display: inline-block;
+  border-radius: 999px;
+  background: #dae7fa;
+  color: #074dae;
+  font-size: 6px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
 }
 
 .paper-footer p {
