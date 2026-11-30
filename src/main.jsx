@@ -28,6 +28,8 @@ import {
   Save,
   Search,
   Settings2,
+  ShieldCheck,
+  Stethoscope,
   Sparkles,
   Trash2,
   UserRound,
@@ -52,6 +54,27 @@ const SHORT_CATEGORY = {
   "Instrumental y servicios": "Servicio",
 };
 
+const CLIENT_TYPES = {
+  aseguradora: {
+    label: "Aseguradora",
+    clientLabel: "Aseguradora",
+    placeholder: "Nombre de la aseguradora",
+    example: "Ej. GNP Seguros",
+    contactLabel: "Contacto / ajustador",
+    contactExample: "Ej. Lic. Laura Gómez",
+    greeting: "Estimada aseguradora:",
+  },
+  medico: {
+    label: "Médico",
+    clientLabel: "Médico tratante",
+    placeholder: "Nombre del médico",
+    example: "Ej. Dr. Carlos Ramírez",
+    contactLabel: "Especialidad o contacto",
+    contactExample: "Ej. Neurocirujano de columna",
+    greeting: "Estimado doctor:",
+  },
+};
+
 const newFolio = () =>
   `MCS-${new Date().getFullYear()}-${String(Math.floor(Math.random() * 900) + 100)}`;
 
@@ -64,8 +87,12 @@ const initialQuote = {
   bank: "",
   bankHolder: "",
   bankClabe: "",
+  clientType: "medico",
   client: "",
   contact: "",
+  patient: "",
+  hospital: "",
+  policy: "",
   folio: newFolio(),
   date: new Date().toISOString().slice(0, 10),
   validDays: 30,
@@ -327,6 +354,8 @@ function App() {
     const tax = taxable * (clampNumber(quote.taxRate) / 100);
     return { subtotal, discountAmount, tax, total: taxable + tax };
   }, [quote]);
+
+  const clientType = CLIENT_TYPES[quote.clientType] ? quote.clientType : "medico";
 
   const selectedItem = quote.items.find((item) => item.id === selectedId);
 
@@ -772,27 +801,76 @@ function App() {
           <Section
             icon={Building2}
             title="Cliente y folio"
-            summary={quote.client || "Identifica la propuesta"}
+            summary={
+              quote.client
+                ? `${CLIENT_TYPES[clientType].label} · ${quote.client}`
+                : "Aseguradora o médico"
+            }
             open={openSections.client}
             onToggle={() => toggleSection("client")}
           >
             <div className="field-grid">
+              <div className="field field--wide">
+                <span className="field__label">
+                  <UserRound size={13} strokeWidth={2} />
+                  Tipo de cliente
+                </span>
+                <div className="type-toggle" role="radiogroup" aria-label="Tipo de cliente">
+                  {Object.entries(CLIENT_TYPES).map(([key, type]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      role="radio"
+                      aria-checked={clientType === key}
+                      className={clientType === key ? "is-active" : ""}
+                      onClick={() => updateQuote("clientType", key)}
+                    >
+                      {key === "aseguradora" ? <ShieldCheck size={15} /> : <Stethoscope size={15} />}
+                      {type.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
               <Field
-                label="Cliente destinatario"
-                icon={Building2}
+                label={CLIENT_TYPES[clientType].clientLabel}
+                icon={clientType === "aseguradora" ? ShieldCheck : Stethoscope}
                 value={quote.client}
-                placeholder="Ej. Grupo Industrial del Centro"
+                placeholder={CLIENT_TYPES[clientType].example}
                 onChange={(event) => updateQuote("client", event.target.value)}
                 className="field--wide"
               />
               <Field
-                label="Persona de contacto"
+                label={CLIENT_TYPES[clientType].contactLabel}
                 icon={UserRound}
                 value={quote.contact}
-                placeholder="Ej. Ing. Ana Martínez"
+                placeholder={CLIENT_TYPES[clientType].contactExample}
                 onChange={(event) => updateQuote("contact", event.target.value)}
                 className="field--wide"
               />
+              <Field
+                label="Paciente"
+                icon={UserRound}
+                value={quote.patient || ""}
+                placeholder="Opcional"
+                onChange={(event) => updateQuote("patient", event.target.value)}
+              />
+              <Field
+                label="Hospital"
+                icon={Building2}
+                value={quote.hospital || ""}
+                placeholder="Opcional"
+                onChange={(event) => updateQuote("hospital", event.target.value)}
+              />
+              {clientType === "aseguradora" && (
+                <Field
+                  label="Póliza / siniestro"
+                  icon={FileText}
+                  value={quote.policy || ""}
+                  placeholder="Opcional"
+                  onChange={(event) => updateQuote("policy", event.target.value)}
+                  className="field--wide"
+                />
+              )}
               <Field
                 label="Folio"
                 icon={FileText}
@@ -1150,101 +1228,164 @@ function App() {
         </div>
 
         <div className="paper-stage">
-          <article className="quote-paper">
+          <article className="quote-paper q-paper">
             <div className="precision-line" style={{ "--progress": `${completeness}%` }} />
-            <header className="paper-header">
-              <div className="paper-brand">
+
+            <header className="q-head">
+              <div className="q-head__brand">
                 {quote.logo ? (
                   <img src={quote.logo} alt={`Logotipo de ${quote.issuer}`} />
                 ) : (
                   <BrandMark dark />
                 )}
+                <span className="q-head__tagline">{quote.issuerSubtitle}</span>
               </div>
-              <div className="paper-title">
-                <span>Propuesta comercial</span>
+              <div className="q-head__title">
                 <h1>Cotización</h1>
-                <div>
-                  <strong>{quote.folio || "Sin folio"}</strong>
-                  <small>{displayDate(quote.date)}</small>
-                </div>
+                <dl className="q-meta">
+                  <div>
+                    <dt>Folio</dt>
+                    <dd>{quote.folio || "Sin folio"}</dd>
+                  </div>
+                  <div>
+                    <dt>Fecha</dt>
+                    <dd>{displayDate(quote.date)}</dd>
+                  </div>
+                  <div>
+                    <dt>Vigencia</dt>
+                    <dd>{quote.validDays} días</dd>
+                  </div>
+                </dl>
               </div>
             </header>
 
-            <section className="client-ribbon">
-              <div>
-                <span>Preparada para</span>
-                <h2>{quote.client || "Nombre del cliente"}</h2>
-                <p>{quote.contact || "Persona de contacto"}</p>
+            <section className="q-client">
+              <div className="q-client__who">
+                <div className="q-client__label">
+                  <span>Cotización para</span>
+                  <em className={`q-type q-type--${clientType}`}>
+                    {clientType === "aseguradora" ? (
+                      <ShieldCheck size={10} strokeWidth={2.4} />
+                    ) : (
+                      <Stethoscope size={10} strokeWidth={2.4} />
+                    )}
+                    {CLIENT_TYPES[clientType].label}
+                  </em>
+                </div>
+                <h2>{quote.client || CLIENT_TYPES[clientType].placeholder}</h2>
+                {quote.contact && <p className="q-client__contact">{quote.contact}</p>}
+                <dl className="q-client__facts">
+                  {quote.patient && (
+                    <div>
+                      <dt>Paciente</dt>
+                      <dd>{quote.patient}</dd>
+                    </div>
+                  )}
+                  {quote.hospital && (
+                    <div>
+                      <dt>Hospital</dt>
+                      <dd>{quote.hospital}</dd>
+                    </div>
+                  )}
+                  {clientType === "aseguradora" && quote.policy && (
+                    <div>
+                      <dt>Póliza / siniestro</dt>
+                      <dd>{quote.policy}</dd>
+                    </div>
+                  )}
+                </dl>
               </div>
-              <div>
-                <span>Vigencia de la propuesta</span>
-                <strong>{quote.validDays} días naturales</strong>
-                <p>A partir de la fecha de emisión</p>
+              <div className="q-client__letter">
+                <strong>{CLIENT_TYPES[clientType].greeting}</strong>
+                <p>
+                  Presentamos la siguiente cotización de implantes y material para cirugía de
+                  columna, con productos respaldados por nuestro sistema de gestión de calidad
+                  ISO 9001:2015.
+                </p>
+                <span>Valores expresados en {quote.currency}</span>
               </div>
             </section>
 
-            <div className="paper-intro">
-              <p>
-                Presentamos la siguiente cotización de implantes y material para
-                cirugía de columna, con productos respaldados por nuestro sistema de gestión de calidad ISO 9001:2015.
-              </p>
-              <span>Valores expresados en {quote.currency}</span>
-            </div>
-
-            <section className="services-sheet">
+            <section className="q-table" role="table" aria-label="Conceptos cotizados">
+              <div className="q-table__head" role="row">
+                <span role="columnheader">No.</span>
+                <span role="columnheader">Descripción del producto</span>
+                <span role="columnheader">Precio</span>
+                <span role="columnheader">Cant.</span>
+                <span role="columnheader">Total</span>
+              </div>
               {quote.items.length === 0 ? (
                 <EmptyItems onAdd={addItem} />
               ) : (
                 quote.items.map((item, index) => (
-                  <div className="service-card" key={item.id}>
-                    <div className="service-card__number">
-                      <span>{String(index + 1).padStart(2, "0")}</span>
-                      <small>{SHORT_CATEGORY[item.category] || item.category}</small>
-                    </div>
-                    <div className="service-card__body">
-                      <div className={`service-card__main ${item.image ? "has-thumb" : ""}`}>
-                        {item.image && (
-                          <span className="service-card__thumb">
-                            <img src={item.image} alt="" />
-                          </span>
-                        )}
-                        <div>
-                          <h3>{item.name || "Concepto sin nombre"}</h3>
-                          <p>{item.description || "Alcance por definir."}</p>
+                  <div className="q-row" role="row" key={item.id}>
+                    <span className="q-row__num" role="cell">
+                      {String(index + 1).padStart(2, "0")}
+                    </span>
+                    <div className="q-row__desc" role="cell">
+                      {item.image && (
+                        <span className="q-row__thumb">
+                          <img src={item.image} alt="" />
+                        </span>
+                      )}
+                      <div>
+                        <small>{SHORT_CATEGORY[item.category] || item.category}</small>
+                        <h3>{item.name || "Concepto sin nombre"}</h3>
+                        <p>{item.description || "Alcance por definir."}</p>
+                        <div className="q-row__tags">
+                          {item.zone && <span>{item.zone}</span>}
+                          {item.presentation && <span>{item.presentation}</span>}
+                          {item.reference && <span>Ref. {item.reference}</span>}
                         </div>
-                        <strong>{money(item.price * item.quantity, quote.currency)}</strong>
-                      </div>
-                      <div className="service-card__meta">
-                        <span>
-                          <small>Zona</small>
-                          {item.zone || "—"}
-                        </span>
-                        <span>
-                          <small>Presentación</small>
-                          {item.presentation || "—"}
-                        </span>
-                        <span>
-                          <small>Cantidad</small>
-                          {item.quantity || 0} × {money(item.price, quote.currency)}
-                        </span>
-                        <span className="service-card__deliverable">
-                          <small>Referencia</small>
-                          {item.reference || "—"}
-                        </span>
                       </div>
                     </div>
+                    <span className="q-row__price" role="cell">
+                      {money(item.price, quote.currency)}
+                    </span>
+                    <span className="q-row__qty" role="cell">
+                      {item.quantity || 0}
+                    </span>
+                    <strong className="q-row__total" role="cell">
+                      {money(item.price * item.quantity, quote.currency)}
+                    </strong>
                   </div>
                 ))
               )}
             </section>
 
-            <section className="summary-sheet">
-              <div className="terms-card">
-                <span>Condiciones comerciales</span>
-                <strong>{quote.paymentTerms || "Condiciones por definir."}</strong>
-                <p>{quote.notes || "Sin notas adicionales."}</p>
+            <section className="q-summary">
+              <div className="q-summary__left">
+                <div className="q-block">
+                  <h4>Condiciones de pago</h4>
+                  <p className="q-block__strong">{quote.paymentTerms || "Condiciones por definir."}</p>
+                </div>
+                {(quote.bank || quote.bankHolder || quote.bankClabe) && (
+                  <div className="q-block">
+                    <h4>Datos bancarios</h4>
+                    <dl className="q-bank">
+                      {quote.bank && (
+                        <div>
+                          <dt>Banco</dt>
+                          <dd>{quote.bank}</dd>
+                        </div>
+                      )}
+                      {quote.bankHolder && (
+                        <div>
+                          <dt>Titular</dt>
+                          <dd>{quote.bankHolder}</dd>
+                        </div>
+                      )}
+                      {quote.bankClabe && (
+                        <div>
+                          <dt>CLABE</dt>
+                          <dd className="q-mono">{groupDigits(quote.bankClabe, 3)}</dd>
+                        </div>
+                      )}
+                    </dl>
+                  </div>
+                )}
               </div>
-              <div className="totals-card">
+              <div className="q-totals">
                 <div>
                   <span>Subtotal</span>
                   <strong>{money(totals.subtotal, quote.currency)}</strong>
@@ -1259,59 +1400,55 @@ function App() {
                   <span>IVA ({quote.taxRate}%)</span>
                   <strong>{money(totals.tax, quote.currency)}</strong>
                 </div>
-                <div className="totals-card__grand">
-                  <span>Inversión total</span>
+                <div className="q-totals__grand">
+                  <span>Total</span>
                   <strong>{money(totals.total, quote.currency)}</strong>
-                  <small>{quote.currency} · Impuestos incluidos</small>
+                </div>
+                <small>{quote.currency} · Impuestos incluidos</small>
+              </div>
+            </section>
+
+            <section className="q-closing">
+              <div className="q-closing__contact">
+                <h4 className="q-accent">Gracias por su confianza</h4>
+                <ul>
+                  {quote.issuerPhone && (
+                    <li>
+                      <span><Phone size={10} strokeWidth={2.4} /></span>
+                      {quote.issuerPhone}
+                    </li>
+                  )}
+                  {quote.issuerEmail && (
+                    <li>
+                      <span><Mail size={10} strokeWidth={2.4} /></span>
+                      {quote.issuerEmail}
+                    </li>
+                  )}
+                  {quote.issuerAddress && (
+                    <li>
+                      <span><MapPin size={10} strokeWidth={2.4} /></span>
+                      {quote.issuerAddress}
+                    </li>
+                  )}
+                </ul>
+              </div>
+              <div className="q-closing__terms">
+                <h4>Términos y condiciones</h4>
+                <p>{quote.notes || "Sin notas adicionales."}</p>
+                <div className="q-iso">
+                  <img src="/img/iso-9001.png" alt="" />
+                  <span>
+                    <strong>Calidad certificada ISO 9001:2015</strong>
+                    {quote.issuer} · {quote.issuerSubtitle}
+                  </span>
                 </div>
               </div>
             </section>
 
-            {(quote.bank || quote.bankHolder || quote.bankClabe) && (
-              <section className="bank-sheet">
-                <header className="bank-sheet__head">
-                  <span className="bank-sheet__label">
-                    <Landmark size={11} strokeWidth={2.2} />
-                    Datos bancarios
-                  </span>
-                  <span className="bank-sheet__bank">{quote.bank}</span>
-                </header>
-
-                <div className="bank-sheet__body">
-                  <div className="bank-sheet__holder">
-                    <small>Titular de la cuenta</small>
-                    <strong>{quote.bankHolder || "—"}</strong>
-                  </div>
-                  <div className="bank-number">
-                    <small>CLABE interbancaria</small>
-                    <span>{groupDigits(quote.bankClabe, 3) || "—"}</span>
-                  </div>
-                </div>
-              </section>
-            )}
-
-            <footer className="paper-footer">
-              <div>
-                <span className="paper-footer__seal" aria-hidden="true">
-                  <span className="paper-footer__seal-ring">
-                    <img
-                      src="/img/iso-9001.png"
-                      alt=""
-                    />
-                  </span>
-                  <span className="paper-footer__seal-ribbon">Certificado</span>
-                </span>
-                <span>
-                  <span className="paper-footer__badge">✓ Sistema de gestión de calidad</span>
-                  <strong>Calidad certificada ISO 9001:2015</strong>
-                  {[quote.issuerPhone, quote.issuerEmail].filter(Boolean).join(" · ")}
-                  {quote.issuerAddress && <em>{quote.issuerAddress}</em>}
-                </span>
-              </div>
-              <p>
-                {quote.issuer} · {quote.issuerSubtitle}
-              </p>
-            </footer>
+            <div className="q-band" aria-hidden="true">
+              <span className="q-band__blue" />
+              <span className="q-band__navy" />
+            </div>
           </article>
         </div>
       </section>
