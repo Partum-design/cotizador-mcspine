@@ -2380,9 +2380,10 @@ select:focus-visible {
   gap: 8px;
 }
 
-.q-iso img { width: 40px; height: 40px; object-fit: contain; }
-.q-iso span { display: flex; flex-direction: column; gap: 1px; color: #878f9a; font-size: 7px; }
-.q-iso strong { color: var(--q-navy); font-size: 8px; }
+.q-iso { gap: 10px; }
+.q-iso img { width: 64px; height: 64px; object-fit: contain; }
+.q-iso span { display: flex; flex-direction: column; gap: 2px; color: #878f9a; font-size: 7.5px; }
+.q-iso strong { color: var(--q-navy); font-size: 9px; }
 
 /* Franja inferior */
 .q-band {
