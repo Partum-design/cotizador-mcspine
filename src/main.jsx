@@ -13,6 +13,9 @@ import {
   Copy,
   Download,
   FileText,
+  Globe,
+  Hash,
+  Hospital,
   ImagePlus,
   Landmark,
   LoaderCircle,
@@ -28,7 +31,9 @@ import {
   Save,
   Search,
   Settings2,
+  ShieldCheck,
   Sparkles,
+  Stethoscope,
   Trash2,
   UserRound,
   X,
@@ -36,36 +41,48 @@ import {
 import "./styles.css";
 import { CATEGORIES, CATEGORY_LABEL, PRODUCTS, ZONE_LABEL } from "./products.js";
 
-const STORAGE_KEY = "mcspine-cotizador-v1";
+const STORAGE_KEY = "mcspine-cotizador-v2";
+const LEGACY_STORAGE_KEY = "mcspine-cotizador-v1";
 
 const ITEM_CATEGORIES = [
   ...Object.values(CATEGORY_LABEL),
   "Instrumental y servicios",
 ];
 
-const SHORT_CATEGORY = {
-  "Sistemas de fijación": "Fijación",
-  "Cajas intersomáticas": "Caja",
-  "Prótesis y estabilización": "Prótesis",
-  "Biológicos y selladores": "Biológico",
-  "Equipos quirúrgicos": "Equipo",
-  "Instrumental y servicios": "Servicio",
-};
+const newFolio = () => String(Math.floor(Math.random() * 9000) + 1000);
 
-const newFolio = () =>
-  `MCS-${new Date().getFullYear()}-${String(Math.floor(Math.random() * 900) + 100)}`;
+const ISSUER_KEYS = [
+  "issuer",
+  "issuerLegal",
+  "issuerAddress",
+  "issuerRfc",
+  "issuerPhone",
+  "issuerEmail",
+  "issuerWeb",
+  "bank",
+  "bankHolder",
+  "bankClabe",
+  "logo",
+  "serie",
+];
 
 const initialQuote = {
   issuer: "MC Spine",
-  issuerSubtitle: "Implantes y equipo médico para cirugía de columna",
-  issuerPhone: "+52 55 4367 6490",
+  issuerLegal: "COMERCIALIZADORA MC SPINE SA DE CV",
+  issuerAddress:
+    "MIGUEL LAURENT No. 15, COL. TLACOQUEMECATL\n03200 BENITO JUÁREZ, CIUDAD DE MÉXICO",
+  issuerRfc: "CSP221005C67",
+  issuerPhone: "5589369322",
   issuerEmail: "info@mcspine.mx",
-  issuerAddress: "Baja California 245, 4to piso, Hipódromo Condesa, CDMX",
+  issuerWeb: "mcspine.mx",
   bank: "",
   bankHolder: "",
   bankClabe: "",
-  client: "",
-  contact: "",
+  doctor: "",
+  hospital: "",
+  patient: "",
+  insurer: "",
+  serie: "A",
   folio: newFolio(),
   date: new Date().toISOString().slice(0, 10),
   validDays: 30,
@@ -105,10 +122,95 @@ const displayDate = (date) => {
 const clampNumber = (value, min = 0) =>
   Math.max(min, Number.isFinite(Number(value)) ? Number(value) : 0);
 
-function BrandMark({ dark = false, compact = false }) {
+const UNITS = ["", "UNO", "DOS", "TRES", "CUATRO", "CINCO", "SEIS", "SIETE", "OCHO", "NUEVE"];
+const TEENS = [
+  "DIEZ", "ONCE", "DOCE", "TRECE", "CATORCE", "QUINCE",
+  "DIECISÉIS", "DIECISIETE", "DIECIOCHO", "DIECINUEVE",
+];
+const TWENTIES = [
+  "VEINTE", "VEINTIUNO", "VEINTIDÓS", "VEINTITRÉS", "VEINTICUATRO",
+  "VEINTICINCO", "VEINTISÉIS", "VEINTISIETE", "VEINTIOCHO", "VEINTINUEVE",
+];
+const TENS = ["", "", "", "TREINTA", "CUARENTA", "CINCUENTA", "SESENTA", "SETENTA", "OCHENTA", "NOVENTA"];
+const HUNDREDS = [
+  "", "CIENTO", "DOSCIENTOS", "TRESCIENTOS", "CUATROCIENTOS", "QUINIENTOS",
+  "SEISCIENTOS", "SETECIENTOS", "OCHOCIENTOS", "NOVECIENTOS",
+];
+
+const apocope = (text) => text.replace(/VEINTIUNO$/, "VEINTIÚN").replace(/UNO$/, "UN");
+
+function underThousand(n) {
+  if (n === 0) return "";
+  if (n === 100) return "CIEN";
+  const hundreds = Math.floor(n / 100);
+  const rest = n % 100;
+  let restText = "";
+  if (rest < 10) restText = UNITS[rest];
+  else if (rest < 20) restText = TEENS[rest - 10];
+  else if (rest < 30) restText = TWENTIES[rest - 20];
+  else {
+    const ten = Math.floor(rest / 10);
+    const unit = rest % 10;
+    restText = unit ? `${TENS[ten]} Y ${UNITS[unit]}` : TENS[ten];
+  }
+  return [HUNDREDS[hundreds], restText].filter(Boolean).join(" ");
+}
+
+function integerToWords(n) {
+  if (n === 0) return "CERO";
+  const millions = Math.floor(n / 1_000_000);
+  const thousands = Math.floor((n % 1_000_000) / 1000);
+  const rest = n % 1000;
+  const parts = [];
+  if (millions) {
+    parts.push(millions === 1 ? "UN MILLÓN" : `${apocope(integerToWords(millions))} MILLONES`);
+  }
+  if (thousands) {
+    parts.push(thousands === 1 ? "MIL" : `${apocope(underThousand(thousands))} MIL`);
+  }
+  if (rest) parts.push(underThousand(rest));
+  return parts.join(" ");
+}
+
+const amountInWords = (value, currency = "MXN") => {
+  const amount = Math.round((Number(value) || 0) * 100) / 100;
+  const integer = Math.floor(amount);
+  const cents = String(Math.round((amount - integer) * 100)).padStart(2, "0");
+  const words = apocope(integerToWords(integer));
+  const exactMillions = integer >= 1_000_000 && integer % 1_000_000 === 0 ? " DE" : "";
+  if (currency === "USD") {
+    return `${words}${exactMillions} ${integer === 1 ? "DÓLAR" : "DÓLARES"} ${cents}/100 USD`;
+  }
+  return `${words}${exactMillions} ${integer === 1 ? "PESO" : "PESOS"} ${cents}/100 M.N.`;
+};
+
+const loadQuote = () => {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) return { ...initialQuote, ...JSON.parse(saved) };
+    const legacy = localStorage.getItem(LEGACY_STORAGE_KEY);
+    if (legacy) {
+      const old = JSON.parse(legacy);
+      const keep = [
+        "items", "date", "validDays", "currency", "taxRate", "discount",
+        "notes", "paymentTerms", "logo", "bank", "bankHolder", "bankClabe",
+      ];
+      const migrated = { ...initialQuote };
+      keep.forEach((key) => {
+        if (old[key] !== undefined) migrated[key] = old[key];
+      });
+      return migrated;
+    }
+  } catch {
+    // Borrador ilegible: se empieza con una cotización limpia.
+  }
+  return initialQuote;
+};
+
+function BrandMark({ dark = false, compact = false, image = false }) {
   return (
     <div className={`brand ${dark ? "brand--paper" : ""} ${compact ? "brand--compact" : ""}`}>
-      {dark ? (
+      {dark || image ? (
         <img className="brand__official" src="/img/logo.png" alt="MC Spine" />
       ) : (
         <svg className="brand__official logo-svg" viewBox="0 0 302 164" role="img" aria-label="MC Spine">
@@ -270,33 +372,8 @@ function Toast({ message }) {
   );
 }
 
-function EmptyItems({ onAdd }) {
-  return (
-    <div className="empty-items">
-      <span className="empty-items__brand">
-        <img
-          src="/img/logo.png"
-          alt=""
-        />
-      </span>
-      <strong>Tu cotización aún está vacía</strong>
-      <p>Agrega productos desde el catálogo MC Spine para comenzar a calcularla.</p>
-      <button type="button" className="button button--gold" onClick={onAdd}>
-        <Plus size={16} /> Agregar concepto
-      </button>
-    </div>
-  );
-}
-
 function App() {
-  const [quote, setQuote] = useState(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      return saved ? JSON.parse(saved) : initialQuote;
-    } catch {
-      return initialQuote;
-    }
-  });
+  const [quote, setQuote] = useState(loadQuote);
   const [openSections, setOpenSections] = useState({
     catalog: true,
     nora: false,
@@ -332,7 +409,8 @@ function App() {
 
   const completeness = useMemo(() => {
     const checks = [
-      quote.client,
+      quote.doctor,
+      quote.patient,
       quote.folio,
       quote.date,
       quote.items.length > 0,
@@ -566,15 +644,7 @@ function App() {
     if (!window.confirm("¿Crear una cotización nueva? Se reemplazará el borrador actual.")) return;
     const fresh = {
       ...initialQuote,
-      issuer: quote.issuer,
-      issuerSubtitle: quote.issuerSubtitle,
-      issuerPhone: quote.issuerPhone,
-      issuerEmail: quote.issuerEmail,
-      issuerAddress: quote.issuerAddress,
-      bank: quote.bank,
-      bankHolder: quote.bankHolder,
-      bankClabe: quote.bankClabe,
-      logo: quote.logo,
+      ...Object.fromEntries(ISSUER_KEYS.map((key) => [key, quote[key]])),
       folio: newFolio(),
       date: new Date().toISOString().slice(0, 10),
       items: [],
@@ -619,7 +689,7 @@ function App() {
 
       <aside className={`editor ${mobileView === "editor" ? "is-mobile-active" : ""}`}>
         <div className="editor__top">
-          <BrandMark />
+          <BrandMark image />
           <div className="editor__edition">
             <span>Cotizador</span>
             <small>Material quirúrgico de columna</small>
@@ -770,28 +840,21 @@ function App() {
           </Section>
 
           <Section
-            icon={Building2}
-            title="Cliente y folio"
-            summary={quote.client || "Identifica la propuesta"}
+            icon={Stethoscope}
+            title="Datos de la cotización"
+            summary={
+              [quote.doctor, quote.patient].filter(Boolean).join(" · ") ||
+              "Doctor, paciente, serie y folio"
+            }
             open={openSections.client}
             onToggle={() => toggleSection("client")}
           >
             <div className="field-grid">
               <Field
-                label="Cliente destinatario"
-                icon={Building2}
-                value={quote.client}
-                placeholder="Ej. Grupo Industrial del Centro"
-                onChange={(event) => updateQuote("client", event.target.value)}
-                className="field--wide"
-              />
-              <Field
-                label="Persona de contacto"
-                icon={UserRound}
-                value={quote.contact}
-                placeholder="Ej. Ing. Ana Martínez"
-                onChange={(event) => updateQuote("contact", event.target.value)}
-                className="field--wide"
+                label="Serie"
+                icon={Hash}
+                value={quote.serie}
+                onChange={(event) => updateQuote("serie", event.target.value)}
               />
               <Field
                 label="Folio"
@@ -800,11 +863,44 @@ function App() {
                 onChange={(event) => updateQuote("folio", event.target.value)}
               />
               <Field
-                label="Fecha de emisión"
+                label="Fecha"
                 icon={CalendarDays}
                 type="date"
                 value={quote.date}
                 onChange={(event) => updateQuote("date", event.target.value)}
+                className="field--wide"
+              />
+              <Field
+                label="Doctor"
+                icon={Stethoscope}
+                value={quote.doctor}
+                placeholder="Ej. Dr. Luis Hernández"
+                onChange={(event) => updateQuote("doctor", event.target.value)}
+                className="field--wide"
+              />
+              <Field
+                label="Hospital"
+                icon={Hospital}
+                value={quote.hospital}
+                placeholder="Ej. Hospital Ángeles Pedregal"
+                onChange={(event) => updateQuote("hospital", event.target.value)}
+                className="field--wide"
+              />
+              <Field
+                label="Paciente"
+                icon={UserRound}
+                value={quote.patient}
+                placeholder="Nombre del paciente"
+                onChange={(event) => updateQuote("patient", event.target.value)}
+                className="field--wide"
+              />
+              <Field
+                label="Aseguradora"
+                icon={ShieldCheck}
+                value={quote.insurer}
+                placeholder="Ej. GNP, AXA o particular"
+                onChange={(event) => updateQuote("insurer", event.target.value)}
+                className="field--wide"
               />
             </div>
           </Section>
@@ -926,7 +1022,7 @@ function App() {
                     }
                   />
                   <Field
-                    label="Presentación"
+                    label="Unidad de medida"
                     value={selectedItem.presentation}
                     list="presentation-options"
                     onChange={(event) =>
@@ -945,6 +1041,8 @@ function App() {
                     <option value="Kit" />
                     <option value="Caja" />
                     <option value="Servicio" />
+                    <option value="Juego" />
+                    <option value="Renta" />
                   </datalist>
                   <Field
                     label="Cantidad"
@@ -1033,22 +1131,33 @@ function App() {
           <Section
             icon={ImagePlus}
             title="Identidad"
-            summary="Emisor, contacto y datos bancarios"
+            summary="Razón social, contacto y datos bancarios"
             open={openSections.identity}
             onToggle={() => toggleSection("identity")}
           >
             <div className="field-grid">
               <Field
-                label="Empresa emisora"
-                value={quote.issuer}
-                onChange={(event) => updateQuote("issuer", event.target.value)}
+                label="Razón social"
+                icon={Building2}
+                value={quote.issuerLegal}
+                onChange={(event) => updateQuote("issuerLegal", event.target.value)}
                 className="field--wide"
               />
+              <label className="field field--wide">
+                <span className="field__label">
+                  <MapPin size={13} strokeWidth={2} />
+                  Dirección
+                </span>
+                <textarea
+                  rows="2"
+                  value={quote.issuerAddress}
+                  onChange={(event) => updateQuote("issuerAddress", event.target.value)}
+                />
+              </label>
               <Field
-                label="Descriptor de marca"
-                value={quote.issuerSubtitle}
-                onChange={(event) => updateQuote("issuerSubtitle", event.target.value)}
-                className="field--wide"
+                label="RFC"
+                value={quote.issuerRfc}
+                onChange={(event) => updateQuote("issuerRfc", event.target.value)}
               />
               <Field
                 label="Teléfono"
@@ -1063,11 +1172,10 @@ function App() {
                 onChange={(event) => updateQuote("issuerEmail", event.target.value)}
               />
               <Field
-                label="Dirección"
-                icon={MapPin}
-                value={quote.issuerAddress}
-                onChange={(event) => updateQuote("issuerAddress", event.target.value)}
-                className="field--wide"
+                label="Sitio web"
+                icon={Globe}
+                value={quote.issuerWeb}
+                onChange={(event) => updateQuote("issuerWeb", event.target.value)}
               />
               <Field
                 label="Banco"
@@ -1151,162 +1259,169 @@ function App() {
 
         <div className="paper-stage">
           <article className="quote-paper">
-            <div className="precision-line" style={{ "--progress": `${completeness}%` }} />
-            <header className="paper-header">
-              <div className="paper-brand">
+            <header className="sheet-head">
+              <div className="sheet-head__logo">
                 {quote.logo ? (
                   <img src={quote.logo} alt={`Logotipo de ${quote.issuer}`} />
                 ) : (
-                  <BrandMark dark />
+                  <img src="/img/logo.png" alt="MC Spine" />
                 )}
               </div>
-              <div className="paper-title">
-                <span>Propuesta comercial</span>
+              <div className="sheet-head__company">
+                <strong>{quote.issuerLegal}</strong>
+                {quote.issuerAddress && <p>{quote.issuerAddress}</p>}
+                {quote.issuerRfc && <p>{quote.issuerRfc}</p>}
+              </div>
+              <div className="sheet-head__tab">
                 <h1>Cotización</h1>
-                <div>
-                  <strong>{quote.folio || "Sin folio"}</strong>
-                  <small>{displayDate(quote.date)}</small>
-                </div>
+                <dl>
+                  <div>
+                    <dt>Serie:</dt>
+                    <dd>{quote.serie}</dd>
+                  </div>
+                  <div>
+                    <dt>Folio:</dt>
+                    <dd>{quote.folio}</dd>
+                  </div>
+                  <div>
+                    <dt>Fecha:</dt>
+                    <dd>{quote.date ? displayDate(quote.date) : ""}</dd>
+                  </div>
+                </dl>
               </div>
             </header>
 
-            <section className="client-ribbon">
+            <section className="sheet-info">
               <div>
-                <span>Preparada para</span>
-                <h2>{quote.client || "Nombre del cliente"}</h2>
-                <p>{quote.contact || "Persona de contacto"}</p>
+                <span>Doctor:</span>
+                {quote.doctor}
               </div>
               <div>
-                <span>Vigencia de la propuesta</span>
-                <strong>{quote.validDays} días naturales</strong>
-                <p>A partir de la fecha de emisión</p>
+                <span>Hospital:</span>
+                {quote.hospital}
+              </div>
+            </section>
+            <section className="sheet-info">
+              <div>
+                <span>Paciente:</span>
+                {quote.patient}
+              </div>
+              <div>
+                <span>Aseguradora:</span>
+                {quote.insurer}
               </div>
             </section>
 
-            <div className="paper-intro">
-              <p>
-                Presentamos la siguiente cotización de implantes y material para
-                cirugía de columna, con productos respaldados por nuestro sistema de gestión de calidad ISO 9001:2015.
-              </p>
-              <span>Valores expresados en {quote.currency}</span>
-            </div>
-
-            <section className="services-sheet">
-              {quote.items.length === 0 ? (
-                <EmptyItems onAdd={addItem} />
-              ) : (
-                quote.items.map((item, index) => (
-                  <div className="service-card" key={item.id}>
-                    <div className="service-card__number">
-                      <span>{String(index + 1).padStart(2, "0")}</span>
-                      <small>{SHORT_CATEGORY[item.category] || item.category}</small>
-                    </div>
-                    <div className="service-card__body">
-                      <div className={`service-card__main ${item.image ? "has-thumb" : ""}`}>
-                        {item.image && (
-                          <span className="service-card__thumb">
-                            <img src={item.image} alt="" />
-                          </span>
-                        )}
-                        <div>
-                          <h3>{item.name || "Concepto sin nombre"}</h3>
-                          <p>{item.description || "Alcance por definir."}</p>
-                        </div>
-                        <strong>{money(item.price * item.quantity, quote.currency)}</strong>
-                      </div>
-                      <div className="service-card__meta">
-                        <span>
-                          <small>Zona</small>
-                          {item.zone || "—"}
-                        </span>
-                        <span>
-                          <small>Presentación</small>
-                          {item.presentation || "—"}
-                        </span>
-                        <span>
-                          <small>Cantidad</small>
-                          {item.quantity || 0} × {money(item.price, quote.currency)}
-                        </span>
-                        <span className="service-card__deliverable">
-                          <small>Referencia</small>
-                          {item.reference || "—"}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                ))
-              )}
-            </section>
-
-            <section className="summary-sheet">
-              <div className="terms-card">
-                <span>Condiciones comerciales</span>
-                <strong>{quote.paymentTerms || "Condiciones por definir."}</strong>
-                <p>{quote.notes || "Sin notas adicionales."}</p>
+            <section className="sheet-table" data-odd={quote.items.length % 2 === 1}>
+              <div className="sheet-row sheet-row--head">
+                <span>#</span>
+                <span>U. Medida</span>
+                <span>Descripción</span>
+                <span>P. Unitario</span>
+                <span>Importe</span>
               </div>
-              <div className="totals-card">
-                <div>
-                  <span>Subtotal</span>
-                  <strong>{money(totals.subtotal, quote.currency)}</strong>
-                </div>
-                {Number(quote.discount) > 0 && (
-                  <div>
-                    <span>Descuento ({quote.discount}%)</span>
-                    <strong>− {money(totals.discountAmount, quote.currency)}</strong>
-                  </div>
-                )}
-                <div>
-                  <span>IVA ({quote.taxRate}%)</span>
-                  <strong>{money(totals.tax, quote.currency)}</strong>
-                </div>
-                <div className="totals-card__grand">
-                  <span>Inversión total</span>
-                  <strong>{money(totals.total, quote.currency)}</strong>
-                  <small>{quote.currency} · Impuestos incluidos</small>
-                </div>
-              </div>
-            </section>
-
-            {(quote.bank || quote.bankHolder || quote.bankClabe) && (
-              <section className="bank-sheet">
-                <header className="bank-sheet__head">
-                  <span className="bank-sheet__label">
-                    <Landmark size={11} strokeWidth={2.2} />
-                    Datos bancarios
+              {quote.items.map((item, index) => (
+                <div className="sheet-row" key={item.id}>
+                  <span className="sheet-cell--center">{index + 1}</span>
+                  <span className="sheet-cell--center">
+                    {clampNumber(item.quantity)} {item.presentation}
                   </span>
-                  <span className="bank-sheet__bank">{quote.bank}</span>
-                </header>
-
-                <div className="bank-sheet__body">
-                  <div className="bank-sheet__holder">
-                    <small>Titular de la cuenta</small>
-                    <strong>{quote.bankHolder || "—"}</strong>
-                  </div>
-                  <div className="bank-number">
-                    <small>CLABE interbancaria</small>
-                    <span>{groupDigits(quote.bankClabe, 3) || "—"}</span>
-                  </div>
+                  <span className="sheet-cell--desc">
+                    <strong>{item.name || "Concepto sin nombre"}</strong>
+                    {item.description && <small>{item.description}</small>}
+                    {item.reference && <em>Ref. {item.reference}</em>}
+                  </span>
+                  <span className="sheet-cell--money">{money(item.price, quote.currency)}</span>
+                  <span className="sheet-cell--money">
+                    {money(clampNumber(item.price) * clampNumber(item.quantity), quote.currency)}
+                  </span>
                 </div>
-              </section>
-            )}
-
-            <footer className="paper-footer">
-              <div>
-                <span className="paper-footer__seal" aria-hidden="true">
-                  <img
-                    src="/img/iso-9001.png"
-                    alt=""
-                  />
-                </span>
+              ))}
+              <div className="sheet-row sheet-row--filler">
+                <span />
+                <span />
                 <span>
-                  <strong>Calidad certificada ISO 9001:2015</strong>
-                  {[quote.issuerPhone, quote.issuerEmail].filter(Boolean).join(" · ")}
-                  {quote.issuerAddress && <em>{quote.issuerAddress}</em>}
+                  {quote.items.length === 0 && (
+                    <button type="button" className="sheet-empty" onClick={addItem}>
+                      <Plus size={13} /> Agrega productos desde el catálogo
+                    </button>
+                  )}
                 </span>
+                <span />
+                <span />
               </div>
-              <p>
-                {quote.issuer} · {quote.issuerSubtitle}
-              </p>
+            </section>
+
+            <section className="sheet-bottom">
+              <div className="sheet-words">
+                <span>Importe con letra:</span>
+                {amountInWords(totals.total, quote.currency)}
+              </div>
+              <dl className="sheet-totals">
+                <div>
+                  <dt>Subtotal:</dt>
+                  <dd>{money(totals.subtotal, quote.currency)}</dd>
+                </div>
+                <div>
+                  <dt>Descuento{Number(quote.discount) > 0 ? ` (${quote.discount}%)` : ""}:</dt>
+                  <dd>{money(totals.discountAmount, quote.currency)}</dd>
+                </div>
+                <div>
+                  <dt>IVA ({quote.taxRate}%):</dt>
+                  <dd>{money(totals.tax, quote.currency)}</dd>
+                </div>
+                <div className="sheet-totals__grand">
+                  <dt>Total:</dt>
+                  <dd>{money(totals.total, quote.currency)}</dd>
+                </div>
+              </dl>
+              <div className="sheet-notes">
+                {quote.paymentTerms && (
+                  <p>
+                    <strong>Condiciones de pago:</strong> {quote.paymentTerms}
+                  </p>
+                )}
+                <p>
+                  <strong>Vigencia:</strong> {quote.validDays} días naturales a partir de la fecha de
+                  emisión. Valores expresados en {quote.currency}.
+                </p>
+                {quote.notes && <p>{quote.notes}</p>}
+                {(quote.bank || quote.bankHolder || quote.bankClabe) && (
+                  <p className="sheet-notes__bank">
+                    <strong>Datos bancarios:</strong>{" "}
+                    {[
+                      quote.bank,
+                      quote.bankHolder,
+                      quote.bankClabe && `CLABE ${groupDigits(quote.bankClabe, 3)}`,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </p>
+                )}
+              </div>
+            </section>
+
+            <footer className="sheet-footer">
+              <div className="sheet-footer__contact">
+                {quote.issuerPhone && (
+                  <span>
+                    <Phone size={11} /> {quote.issuerPhone}
+                  </span>
+                )}
+                {quote.issuerEmail && (
+                  <span>
+                    <Mail size={11} /> {quote.issuerEmail}
+                  </span>
+                )}
+                <div className="sheet-footer__band">
+                  {quote.issuerWeb && (
+                    <span>
+                      <Globe size={11} /> {quote.issuerWeb}
+                    </span>
+                  )}
+                </div>
+              </div>
+              <img className="sheet-footer__seal" src="/img/iso-9001.png" alt="ISO 9001:2015" />
             </footer>
           </article>
         </div>
